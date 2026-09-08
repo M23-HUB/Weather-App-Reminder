@@ -168,6 +168,7 @@ alert_items = ''
 change_message = ''
 tip_text = ''
 error_text = ''
+tip_list = []
 active_conditions_list = []
 error_massages_list = []
 
@@ -200,18 +201,22 @@ for key, value in weather_conditions.items():
                 active_conditions_list.append({
                     'description': k})
                 print(f"Active: {k}")
-                tip_list = tips(k)
-                tip_text = '<br>• '.join(tip_list)  # Format as bullet points
-                if tip_text:
-                    tip_text = '• ' + tip_text
+                
+                tip_list.extend(tips(key))
+                
         except (AttributeError, TypeError) as e:
             print(f"Unexpected data type for '{k}': {type(v)} - {e}")
             error_massages_list.append(
             f"Unexpected data type for '{k}': {type(v)} - {e}")
-            error_text = '<br>• '.join(error_massages_list)
-            if error_text:
-                error_text = '• ' + error_text
             continue
+
+if tip_list:
+    tip_text = '<br>• '.join(tip_list)
+    tip_text = '• ' + tip_text
+
+if error_massages_list:
+    error_text = '<br>• '.join(error_massages_list)
+    error_text = '• ' + error_text
 
 #----------Build alert messages----------#
 
@@ -265,8 +270,8 @@ if active_conditions_list:
             </div>
             """
 else:
-        alert_items = """<div class='alert-item'><strong>No active weather alerts.</strong><br><br>
-                        Review Code to see if forecast was included</div>"""             
+    alert_items = """<div class='alert-item'><strong>No active weather alerts.</strong><br><br>
+                    Review Code</div>"""             
                 
 
 #-----------Send Email-----------#
