@@ -97,13 +97,13 @@ def tips(condition):
 
     if condition in {'Rain', 'Drizzle', 'Thunderstorm'}:
         tip_list.append("Consider carrying an umbrella and wearing waterproof clothing.")
-    if 'Snow' == condition:
+    elif 'Snow' == condition:
         tip_list.append("Dress warmly and take care on slippery roads and sidewalks.")
-    if 'Clear' == condition:
+    elif 'Clear' == condition:
         tip_list.append("Wear sunscreen and stay hydrated if you will be outside.")
-    if 'Atmosphere' == condition:
+    elif 'Atmosphere' == condition:
         tip_list.append("Visibility may be reduced, so travel carefully.")
-    if not tip_list:
+    elif not tip_list:
         tip_list.append("Dress comfortably and don't forget to check the forecast before heading out.")
     return tip_list
 
@@ -203,7 +203,7 @@ for key, value in weather_conditions.items():
                     tip_text = '• ' + tip_text
         except (AttributeError, TypeError) as e:
             print(f"Unexpected data type for '{k}': {type(v)} - {e}")
-            alert_items = f"Unexpected data type for '{k}': {type(v)} - {e}"
+            error_message = f"Unexpected data type for '{k}': {type(v)} - {e}"
             continue
 
 #----------Build alert messages----------#
@@ -250,15 +250,14 @@ if active_conditions_list:
                 <em>Multiple weather changes expected throughout the day.</em>
             </div>
             """
-    else:
-        change_message = f"""
-        <div style="background: #d1ecf1; border-left: 4px solid #17a2b8; padding: 10px 15px; margin: 10px 0; border-radius: 4px;">
-            <strong>Weather Outlook.</strong><br>
-            Stable weather conditions expected throughout the day.
-        </div>
-        """
+        else:
+            change_message = f"""
+            <div style="background: #d1ecf1; border-left: 4px solid #17a2b8; padding: 10px 15px; margin: 10px 0; border-radius: 4px;">
+                <strong>Weather Outlook.</strong><br>
+                Stable weather conditions expected throughout the day.
+            </div>
+            """
 else:
-    if not alert_items:
         alert_items = """<div class='alert-item'><strong>No active weather alerts.</strong><br><br>
                         Review Code to see if forecast was included</div>"""             
                 
@@ -471,6 +470,7 @@ else:
                 
                 <div class="alert-item">
                     {alert_items}
+                    {error_message}
                 </div> 
                                 
                 <div class="footer">
