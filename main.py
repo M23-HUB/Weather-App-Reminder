@@ -166,6 +166,8 @@ max_temp = int(round(max([i['main']['temp_max'] for i in forecast['list']]), 0))
 location_name = get_location_name()
 alert_items = ''
 change_message = ''
+tip_text = ''
+error_text = ''
 active_conditions_list = []
 error_massages_list = []
 
