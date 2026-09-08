@@ -167,6 +167,7 @@ location_name = get_location_name()
 alert_items = ''
 change_message = ''
 active_conditions_list = []
+error_massages_list = []
 
 #------Weather Conditions-----#
 
@@ -203,7 +204,11 @@ for key, value in weather_conditions.items():
                     tip_text = '• ' + tip_text
         except (AttributeError, TypeError) as e:
             print(f"Unexpected data type for '{k}': {type(v)} - {e}")
-            error_message = f"Unexpected data type for '{k}': {type(v)} - {e}"
+            error_massages_list.append(
+            f"Unexpected data type for '{k}': {type(v)} - {e}")
+            error_text = '<br>• '.join(error_massages_list)
+            if error_text:
+                error_text = '• ' + error_text
             continue
 
 #----------Build alert messages----------#
@@ -470,7 +475,7 @@ else:
                 
                 <div class="alert-item">
                     {alert_items}
-                    {error_message}
+                    {error_text}
                 </div> 
                                 
                 <div class="footer">
