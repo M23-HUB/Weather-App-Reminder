@@ -1,4 +1,5 @@
 import os
+import re
 import requests
 import smtplib as sm
 from email.message import EmailMessage
@@ -13,37 +14,33 @@ MY_LNG = 14.437800
 MY_EMAIL = os.environ.get("MY_EMAIL")
 PASSWORD = os.environ.get("PASSWORD")
 APPID = os.environ.get("APPID")
+PRECIPITATION = {'Rain', 'Drizzle', 'Thunderstorm', 'Snow'}
 
 #---------Functions---------#
 
 def active_conditions(main, description):
     
-    if main in weather_conditions:
-        if main == 'Clouds':
-            if description == 'few clouds':
-                weather_conditions['Clouds']['few clouds']['active'] = True                
-            elif description == 'scattered clouds':
-                weather_conditions['Clouds']['scattered clouds']['active'] = True
-            elif description == 'broken clouds':
-                weather_conditions['Clouds']['broken clouds']['active'] = True
-            elif description == 'overcast clouds':
-                weather_conditions['Clouds']['overcast clouds']['active'] = True
-        elif main == 'Rain':
-            weather_conditions['Rain']['active'] = True
-            if description == "freezing rain":
-                weather_conditions['Rain']['label'] = '.13d'
-            elif description in ['light intensity shower rain','shower rain','heavy intensity shower rain','ragged shower rain']:
-                weather_conditions['Rain']['label'] = '.09d'            
-        elif main == "Clear":
-            weather_conditions['Clear']['active'] = True
-        elif main == 'Drizzle':
-            weather_conditions['Drizzle']['active'] = True
-        elif main == 'Thunderstorm':
-            weather_conditions['Thunderstorm']['active'] = True
-        elif main == 'Snow':
-            weather_conditions['Snow']['active'] = True
-        else:
-            weather_conditions['Atmosphere']['active'] = True
+    if main == 'Clouds':
+        if description == 'few clouds':
+            weather_conditions['Clouds']['few clouds']['active'] = True                
+        elif description == 'scattered clouds':
+            weather_conditions['Clouds']['scattered clouds']['active'] = True
+        elif description == 'broken clouds':
+            weather_conditions['Clouds']['broken clouds']['active'] = True
+        elif description == 'overcast clouds':
+            weather_conditions['Clouds']['overcast clouds']['active'] = True
+    elif main == 'Rain':
+        weather_conditions['Rain']['rain']['active'] = True
+    elif main == "Clear":
+        weather_conditions['Clear']['clear sky']['active'] = True
+    elif main == 'Drizzle':
+        weather_conditions['Drizzle']['drizzle']['active'] = True
+    elif main == 'Thunderstorm':
+        weather_conditions['Thunderstorm']['thunderstorm']['active'] = True
+    elif main == 'Snow':
+        weather_conditions['Snow']['snow']['active'] = True
+    else:
+        weather_conditions['Atmosphere']['atmosphere']['active'] = True
 
 def expected_change():
     current_weather = weather_now['weather'][0]['description'].lower()
@@ -51,24 +48,16 @@ def expected_change():
     changes = {}
     
     for interval in forecast['list']:
-        forecast_time = interval['dt_txt']
+        forecast_time = datetime.fromtimestamp(interval['dt'], cest)  # local time, not UTC
         forecast_weather = interval['weather'][0]['description'].lower()
         forecast_temp = round(interval['main']['temp'])
         
         # Check if weather is different from current
         if forecast_weather != current_weather:            
-            time_str = forecast_time.split(" ")[1].split(":")[0]
-            hour = int(time_str)
+            hour = forecast_time.hour
             
-            if hour == 0:
-                formatted_time = "Midnight"
-            elif hour < 12:
-                formatted_time = f"{hour}:00 AM"
-            elif hour == 12:
-                formatted_time = "12:00 PM"
-            else:
-                formatted_time = f"{hour-12}:00 PM"
-                        
+            formatted_time = format_hour(hour)
+
             if forecast_weather not in changes:
                 changes[forecast_weather] = {
                     'time': formatted_time,
@@ -86,11 +75,22 @@ def greetings():
     elif 12 <= time_now.hour < 18:
         return "Good Afternoon"
     elif 18 <= time_now.hour:
-        if time_now.hour > sunset_hour:
-            weather_conditions['Clear']['clear sky']['label'] = '01n' 
-            weather_conditions['Clouds']['few clouds']['label'] = '02n' 
         return "Good Evening"
      
+def format_hour(hour):
+    if hour == 0:
+        return "Midnight"
+    if hour == 12:
+        return "12:00 PM"
+    return f"{hour}:00 AM" if hour < 12 else f"{hour-12}:00 PM"
+
+def upcoming_precipitation():
+    """First rain, drizzle, storm or snow in the next 6 hours (two 3-hour steps), or None."""
+    for interval in forecast['list'][:2]:
+        if interval['weather'][0]['main'] in PRECIPITATION:
+            return interval
+    return None
+
 def tips(condition):
           
     tip_list = []
@@ -107,6 +107,10 @@ def tips(condition):
         tip_list.append("Dress comfortably and don't forget to check the forecast before heading out.")
     return tip_list
 
+def to_plain_text(html):
+    text = re.sub(r'<[^>]+>', ' ', html.replace('<br>', '\n'))
+    return '\n'.join(' '.join(line.split()) for line in text.splitlines() if line.strip())
+
 def get_location_name():
     
     geolocator = Nominatim(user_agent="my_weather_reminder_app")
@@ -114,10 +118,10 @@ def get_location_name():
     try:
         location = geolocator.reverse(coordinates)
         address_parts = location.raw.get('address', {})
-        return address_parts.get('city', 'N/A')
+        return address_parts.get('city', 'Prague')
     except Exception as e:
         print(f"An error occurred: {e}")
-        return None
+        return "Prague"
     
 #---------API Request---------#
 
@@ -129,36 +133,22 @@ param_1 = {
   "units": "metric"
 }
 
-param_2 = {
- 'lat': MY_LAT,
- 'lng': MY_LNG,
- 'formatted': 0
-}
-
 # 3 hour Report
 
-response = requests.get(url="https://api.openweathermap.org/data/2.5/forecast", params=param_1)
+response = requests.get(url="https://api.openweathermap.org/data/2.5/forecast", params=param_1, timeout=30)
 response.raise_for_status()
 forecast = response.json()
 
 # Current weather repost
 
-response = requests.get(url="https://api.openweathermap.org/data/2.5/weather", params=param_1)
+response = requests.get(url="https://api.openweathermap.org/data/2.5/weather", params=param_1, timeout=30)
 response.raise_for_status()
 weather_now = response.json()
-
-#  Sunrise - Sunset hours
-
-response = requests.get(url="http://api.sunrise-sunset.org/json", params= param_2)
-response.raise_for_status()
-data = response.json()
 
 #------Veriables-----#
 
 cest = pytz.timezone('Europe/Berlin')
 time_now = datetime.now(cest)
-sunset = data['results']['sunset']
-sunset_hour = int(sunset.split("T")[1].split(':')[0])
 temp = int(round(weather_now['main']['temp'],0))
 feel_like = int(round(weather_now['main']['feels_like'],0))
 min_temp = int(round(min([i['main']['temp_min'] for i in forecast['list']]), 0))
@@ -210,10 +200,6 @@ for key, value in weather_conditions.items():
             f"Unexpected data type for '{k}': {type(v)} - {e}")
             continue
 
-if tip_list:
-    tip_text = '<br>• '.join(tip_list)
-    tip_text = '• ' + tip_text
-
 if error_massages_list:
     error_text = '<br>• '.join(error_massages_list)
     error_text = '• ' + error_text
@@ -223,7 +209,20 @@ if error_massages_list:
     # First active condition for the main icon
 
 weather_icon = weather_now["weather"][0]["icon"]
-icon_url = f"https://openweathermap.org/img/wn/{weather_icon}@2x.png" if weather_icon else "https://openweathermap.org/img/wn/01d@2x.png"
+soon_message = ''
+soon = upcoming_precipitation()
+
+if soon and weather_now["weather"][0]["main"] not in PRECIPITATION:
+    weather_icon = soon["weather"][0]["icon"]
+    soon_time = format_hour(datetime.fromtimestamp(soon['dt'], cest).hour)
+    soon_message = f"{soon['weather'][0]['description'].capitalize()} expected around {soon_time}"
+    umbrella = tips(soon["weather"][0]["main"])[0]
+    if umbrella not in tip_list:
+        tip_list.append(umbrella)
+
+tip_text = '• ' + '<br>• '.join(dict.fromkeys(tip_list)) if tip_list else ''
+
+icon_url = f"https://openweathermap.org/img/wn/{weather_icon or '01d'}@2x.png"
 
     # Get weather change information
 
@@ -239,7 +238,6 @@ if active_conditions_list:
             Feels like {feel_like}°C<br>
             Minimum Temperature: {min_temp}°C<br>
             Maximum Temperature: {max_temp}°C<br>
-            {expected_change}            
         </div>
         '''        
         
@@ -262,13 +260,13 @@ if active_conditions_list:
                 <em>Multiple weather changes expected throughout the day.</em>
             </div>
             """
-        else:
-            change_message = f"""
-            <div style="background: #d1ecf1; border-left: 4px solid #17a2b8; padding: 10px 15px; margin: 10px 0; border-radius: 4px;">
-                <strong>Weather Outlook.</strong><br>
-                Stable weather conditions expected throughout the day.
-            </div>
-            """
+    else:
+        change_message = """
+        <div style="background: #d1ecf1; border-left: 4px solid #17a2b8; padding: 10px 15px; margin: 10px 0; border-radius: 4px;">
+            <strong>Weather Outlook.</strong><br>
+            Stable weather conditions expected throughout the day.
+        </div>
+        """
 else:
     alert_items = """<div class='alert-item'><strong>No active weather alerts.</strong><br><br>
                     Review Code</div>"""             
@@ -349,6 +347,7 @@ if active_conditions_list:
                 </div>
                 <h1>{temp}°C</h1>
                 <h3>Feels like {feel_like}°C</h3>
+                <p style="margin: 5px 0; font-weight: bold;">{soon_message}</p>
                 <p style="margin: 5px 0 0 0; opacity: 0.9;">
                     Here is your Weather report for the next few hours
                 </p>
@@ -388,7 +387,7 @@ if active_conditions_list:
     # Plain text version (for email clients that don't support HTML)
     
     plain_text = "Weather Report for the next few hours:\n\n"
-    plain_text += alert_items
+    plain_text += to_plain_text(alert_items + change_message)
     msg.set_content(plain_text)
     
     # HTML version
@@ -499,7 +498,7 @@ else:
     # Plain text version (for email clients that don't support HTML)
     
     plain_text = "Missing Weather report for the next few hours:\n\n"
-    plain_text += alert_items
+    plain_text += to_plain_text(alert_items)
     msg.set_content(plain_text)      
     
     # HTML version
